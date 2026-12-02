@@ -508,6 +508,15 @@ def test_kirovohrad_posts():
     # An interval it can't read makes the group unknown, not empty.
     s = kirovohrad.parse_post([*head, "Черга 2.1: з обіду", "Черга 2.2: 18-16", "Черга 3.1: 10:00-12:00 і ще"], published)
     assert sorted(s.unknown) == ["2.1", "2.2", "3.1"] and "2.1" not in s.groups
+    # December format: the date leads the sentence, "за розпорядженням НЕК" follows it.
+    dec = datetime(2026, 12, 1, 23, 20, tzinfo=KYIV)
+    for first in (
+        '02.12.2026 за розпорядженням НЕК "Укренерго" буде діяти наступний графік погодинних відключень (ГПВ):',
+        'На 02.12.2026 за розпорядженням НЕК "Укренерго" внесено зміни до графіка погодинних відключень (ГПВ) станом на 23:14  01.12.2026:',
+    ):
+        s = kirovohrad.parse_post([first, "Черга 4.2: 08-10, 12-14, 15-18, 20-22"], dec)
+        assert s.day == date(2026, 12, 2)
+        assert spans(s, "4.2") == [("08:00", "10:00", False), ("12:00", "14:00", False), ("15:00", "18:00", False), ("20:00", "22:00", False)]
     assert kirovohrad.parse_post(["Штормове попередження", "Черга 1.1: 10-12"], published) is None
     forecast = ['Попередній прогноз на ВІВТОРОК, 30 червня 2026 року.', 'Прогнозовано за розпорядженням НЕК "Укренерго" 30.06.2026 буде діяти', "Черга 1.1: 16-18"]
     assert kirovohrad.parse_post(forecast, published) is None

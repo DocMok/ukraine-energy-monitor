@@ -42,6 +42,10 @@ MAX_LEAD = timedelta(days=3)
 _DAY_RE = re.compile(
     r"Укренерго\W{0,3}\s{0,3}(\d{2})\.(\d{2})\.(\d{4})\s{1,3}(буде|внесено|застосування)", re.IGNORECASE
 )
+_DAY_RE_NEW = re.compile(
+    r"(\d{2})\.(\d{2})\.(\d{4})\s{1,3}за\s{1,3}розпорядженням\s{1,3}НЕК\s{0,3}\W{0,3}Укренерго\W{0,3}\s{1,3}(буде|внесено|застосування)",
+    re.IGNORECASE,
+)
 _CANCELLED_RE = re.compile(r"застосування\s{1,3}графіка[^\n]{0,80}скасовано", re.IGNORECASE)
 _FORECAST_RE = re.compile(r"прогноз", re.IGNORECASE)
 _GROUP_LINE_RE = re.compile(r"Черга\s{1,3}([1-6])\s{0,2}\.\s{0,2}([12])\s{0,3}:\s{0,3}(.{0,300})")
@@ -85,10 +89,16 @@ def _outages(day: date, text: str) -> tuple[Outage, ...] | None:
 def parse_post(lines: list[str], published: datetime) -> DaySchedule | None:
     """The schedule a post announces, or None if it announces none (news, forecasts)."""
     text = "\n".join(lines)
-    if (m := _DAY_RE.search(text)) is None or _FORECAST_RE.search(text):
+    if (m := _DAY_RE.search(text)) is not None:
+        d, mo, y = m[1], m[2], m[3]
+    elif (m := _DAY_RE_NEW.search(text)) is not None:  # since Dec 2026: the date leads the sentence
+        d, mo, y = m[1], m[2], m[3]
+    else:
+        return None
+    if _FORECAST_RE.search(text):
         return None
     try:
-        day = date(int(m[3]), int(m[2]), int(m[1]))
+        day = date(int(y), int(mo), int(d))
     except ValueError:
         return None
     # 31.12.9999 has no midnight to end an outage at.
